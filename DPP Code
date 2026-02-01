@@ -1,0 +1,144 @@
+#include <stdio.h>
+#include <stdlib.h>
+
+#define MAX_CHILDREN 3   // Maximum number of children per node (multi-way tree)
+
+/*
+ Node structure for Dynamic Prefix Parity (DPP)
+ data         : stores parity (0 or 1) of the subtree
+ numChildren  : number of child nodes
+ children     : pointers to child nodes
+*/
+struct node {
+    int data;
+    int numChildren;
+    struct node* children[MAX_CHILDREN];
+};
+
+typedef struct node* DPP;
+
+/*
+ Creates a new tree node
+ value        : initial parity value
+ numChildren  : number of children for this node
+*/
+DPP createNode(int value, int numChildren) {
+    DPP newNode = (DPP)malloc(sizeof(struct node));
+    newNode->data = value;
+    newNode->numChildren = numChildren;
+
+    for (int i = 0; i < numChildren; i++) {
+        newNode->children[i] = NULL;
+    }
+    return newNode;
+}
+
+/*
+ Initializes the tree with all bits set to 0
+ beg, end : range of indices handled by the node
+*/
+DPP initialize(int beg, int end) {
+    // Leaf node (single element)
+    if (beg == end) {
+        return createNode(0, 0);
+    }
+
+    int range = end - beg + 1;
+    int numChildren = (range + MAX_CHILDREN - 1) / MAX_CHILDREN;
+    DPP node = createNode(0, numChildren);
+
+    int segmentSize = range / numChildren;
+    int extra = range % numChildren;
+    int start = beg;
+
+    // Recursively create child nodes
+    for (int i = 0; i < numChildren; i++) {
+        int childRange = segmentSize + (i < extra ? 1 : 0);
+        node->children[i] = initialize(start, start + childRange - 1);
+
+        // Update parity using XOR
+        node->data ^= node->children[i]->data;
+        start += childRange;
+    }
+    return node;
+}
+
+/*
+ Computes prefix parity from index 0 to given index
+*/
+int prefix_parity(DPP node, int beg, int end, int index) {
+    if (index < beg)
+        return 0;
+
+    if (end <= index)
+        return node->data;
+
+    int range = end - beg + 1;
+    int segmentSize = range / node->numChildren;
+    int extra = range % node->numChildren;
+    int start = beg;
+    int parity = 0;
+
+    for (int i = 0; i < node->numChildren; i++) {
+        int childRange = segmentSize + (i < extra ? 1 : 0);
+        int endRange = start + childRange - 1;
+
+        if (start <= index) {
+            parity ^= prefix_parity(node->children[i], start, endRange, index);
+        }
+        start += childRange;
+    }
+    return parity;
+}
+
+/*
+ Flips the bit at a given index
+*/
+DPP flip(DPP node, int beg, int end, int index, int value) {
+    // Leaf node
+    if (beg == end) {
+        node->data ^= value;
+        return node;
+    }
+
+    int range = end - beg + 1;
+    int segmentSize = range / node->numChildren;
+    int extra = range % node->numChildren;
+    int start = beg;
+
+    // Find the correct child to update
+    for (int i = 0; i < node->numChildren; i++) {
+        int childRange = segmentSize + (i < extra ? 1 : 0);
+        int endRange = start + childRange - 1;
+
+        if (index >= start && index <= endRange) {
+            node->children[i] =
+                flip(node->children[i], start, endRange, index, value);
+        }
+        start += childRange;
+    }
+
+    // Recalculate parity
+    node->data = 0;
+    for (int i = 0; i < node->numChildren; i++) {
+        node->data ^= node->children[i]->data;
+    }
+    return node;
+}
+
+int main() {
+    int n = 9;                       // Number of bits
+    DPP root = initialize(0, n - 1); // Initialize all bits to 0
+
+    // Flip bits at index 1 and 3
+    flip(root, 0, n - 1, 1, 1);
+    flip(root, 0, n - 1, 3, 1);
+
+    // Print prefix parity
+    for (int i = 0; i < n; i++) {
+        printf("Prefix parity up to index %d = %d\n",
+               i + 1, prefix_parity(root, 0, n - 1, i));
+    }
+
+    return 0;
+}
